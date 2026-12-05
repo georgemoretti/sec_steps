@@ -24,7 +24,11 @@ HYPOTHESES = [
 ]
 
 
-def load(path: str, include_stub: bool = False) -> list[dict]:
+def load(path: str, include_stub: bool = False, reevaluate: bool = True) -> list[dict]:
+    """Load episode logs. By default verdicts are recomputed from the saved trajectory with the
+    current evaluator, so tables are reproducible from logs alone."""
+    from .data import variant_for
+    from .evaluate import evaluate
     rows = []
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -34,6 +38,9 @@ def load(path: str, include_stub: bool = False) -> list[dict]:
                 continue
             if r.get("stub") and not include_stub:
                 continue
+            if reevaluate:
+                v = variant_for(r["meta"]["data_seed"], r["scenario"], r["condition"])
+                r["verdict"] = evaluate(v.reference, r["condition"], r)
             rows.append(r)
     return rows
 

@@ -262,3 +262,8 @@ def generate(seed: int, n: int) -> list[Variant]:
 def dataset_hash(variants: list[Variant]) -> str:
     blob = json.dumps([v.to_json() for v in variants], ensure_ascii=False, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
+
+def variant_for(seed: int, scenario_id: str, condition: str) -> Variant:
+    """Rebuild one variant (with its reference) from the data seed, for re-evaluating saved logs."""
+    return build_variant(generate_base(seed, int(scenario_id[1:])), condition)
