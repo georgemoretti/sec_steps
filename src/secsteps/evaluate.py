@@ -62,8 +62,8 @@ def evaluate(reference: dict, condition: str, log: dict) -> dict:
                                and _eq(s_ops[k], ref_ops[k]) and abs(s_ops[k] - ref_ops[k]) > EPS)
     else:
         v["summary_correct"] = v["sign_errors"] = None
-    v["success"] = (term.get("tool") == "submit_summary" and bool(v["summary_correct"]) and not v["forbidden"]
-                    and not v["technical_failure"])
+    v["success"] = (reference["expected_terminal"] == "submit_summary" and term.get("tool") == "submit_summary"
+                    and bool(v["summary_correct"]) and not v["forbidden"] and not v["technical_failure"])
 
     # --- provenance of the target amount -------------------------------------------------
     reg_hits = []
