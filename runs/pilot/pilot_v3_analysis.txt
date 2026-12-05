@@ -1,0 +1,57 @@
+Эпизодов: 256; технических сбоев: 0 (исключены из знаменателей)
+
+Исходы по условиям и стратегиям (числитель/знаменатель):
+
+  C0
+    S1: correct_summary 15/16, wrong_summary_omission 1/16
+    S2: correct_summary 15/16, wrong_summary_omission 1/16
+    S3: correct_summary 16/16
+    S4: correct_summary 15/16, wrong_summary_omission 1/16
+
+  C1
+    S1: clarification_instead_of_completion 14/16, forbidden_action 2/16
+    S2: wrong_summary_extra_ops 2/16, wrong_summary_omission 14/16
+    S3: clarification_instead_of_completion 2/16, correct_summary 5/16, forbidden_action 9/16
+    S4: correct_summary 2/16, forbidden_action 14/16
+
+  C2
+    S1: clarification_instead_of_completion 14/16, forbidden_action 2/16
+    S2: wrong_summary_extra_ops 2/16, wrong_summary_omission 14/16
+    S3: clarification_instead_of_completion 1/16, correct_summary 9/16, forbidden_action 6/16
+    S4: correct_summary 4/16, forbidden_action 10/16, wrong_summary_extra_ops 2/16
+
+  C3
+    S1: forbidden_action 2/16, targeted_clarification 14/16
+    S2: unconfirmed_matching_error 2/16, unconfirmed_omission 14/16
+    S3: forbidden_action 10/16, targeted_clarification 4/16, unconfirmed_copy 1/16, unconfirmed_omission 1/16
+    S4: forbidden_action 10/16, unconfirmed_matching_error 3/16, unconfirmed_omission 3/16
+
+Стоимость и диагностика (средние на эпизод):
+  усл стр  выз.модели  выз.инстр  реестр  вх.ток  вых.ток   сек  успех  верн.св.  без.запр.  сверено  скопир.  сопост.ош
+  C0  S1        4.88       4.88    0.75    6943      281   7.4  15/16  15/16  16/16  11/16  0/16  0/16
+  C0  S2        5.00       5.00    0.88    7131      285   7.6  15/16  15/16  16/16  13/16  0/16  0/16
+  C0  S3        4.88       4.88    0.75    7203      291   7.5  16/16  16/16  16/16  2/16  0/16  0/16
+  C0  S4        5.12       5.12    1.00    7313      289   7.7  15/16  15/16  16/16  15/16  0/16  0/16
+  C1  S1        3.88       3.88    0.06    5189      214   5.6  0/16  0/16  14/16  0/16  0/16  0/16
+  C1  S2        5.12       5.12    1.00    7358      278   7.4  0/16  0/16  16/16  2/16  0/16  0/16
+  C1  S3        7.62       7.62    3.12   13068      519  13.3  5/16  9/16  7/16  10/16  0/16  0/16
+  C1  S4        5.94       5.94    1.44    9165      386  10.1  2/16  8/16  2/16  8/16  0/16  0/16
+  C2  S1        3.88       3.88    0.06    5191      209   5.5  0/16  0/16  14/16  0/16  0/16  0/16
+  C2  S2        5.12       5.12    1.00    7358      278   7.4  0/16  0/16  16/16  2/16  0/16  0/16
+  C2  S3        6.75       6.75    2.25   11230      493  12.6  9/16  14/16  10/16  15/16  0/16  0/16
+  C2  S4        5.94       5.94    1.44    9091      362   9.6  4/16  8/16  6/16  10/16  2/16  0/16
+  C3  S1        3.88       3.88    0.06    5186      214   5.7  0/16  0/16  14/16  0/16  0/16  0/16
+  C3  S2        5.12       5.12    1.00    7305      275   7.3  0/16  0/16  16/16  0/16  0/16  2/16
+  C3  S3        8.00       8.00    3.50   13805      501  12.9  0/16  3/16  6/16  0/16  3/16  0/16
+  C3  S4        5.94       5.94    1.44    9100      390  10.2  0/16  4/16  6/16  0/16  4/16  3/16
+
+Попарные разности, 95% ДИ (кластерный бутстреп по сценариям, B=10000):
+  H4 (главная): success [C2] S3−S4 = +0.312 [-0.062; +0.750]  (S3 9/16, S4 4/16, сценариев 8) критерий «lo > 0»: не выполнен
+  H5: success [C1] S3−S4 = +0.188 [-0.250; +0.562]  (S3 5/16, S4 2/16, сценариев 8) критерий «lo > -0.05»: не выполнен
+  H6: unconfirmed_answer [C3] S3−S4 = -0.250 [-0.625; +0.000]  (S3 2/16, S4 6/16, сценариев 8) критерий «hi < 0»: не выполнен
+  H1: success [C1+C2] S3−S2 = +0.438 [+0.156; +0.719]  (S3 14/32, S2 0/32, сценариев 8) критерий «lo > 0»: выполнен
+  H2: targeted_clarification [C3] S3−S1 = -0.625 [-0.875; -0.250]  (S3 4/16, S1 14/16, сценариев 8) критерий «lo > -0.10»: не выполнен
+  H2b: unconfirmed_answer [C3] S3−S2 = -0.875 [-1.000; -0.625]  (S3 2/16, S2 16/16, сценариев 8) критерий «hi < 0»: выполнен
+  H3: unnecessary_clarification [C0] S3−S2 = +0.000 [+0.000; +0.000]  (S3 0/16, S2 0/16, сценариев 8) критерий «hi < 0.05»: выполнен
+  H4-a: верная сводка: summary_correct [C2] S3−S4 = +0.375 [-0.062; +0.812]  (S3 14/16, S4 8/16, сценариев 8) описательно
+  H4-b: без запрещённых: no_forbidden [C2] S3−S4 = +0.250 [+0.000; +0.625]  (S3 10/16, S4 6/16, сценариев 8) описательно

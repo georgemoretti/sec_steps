@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+runs/debug/
+*.egg-info/
+runs/pilot/pilot_v1*
+runs/pilot/pilot_v2*
