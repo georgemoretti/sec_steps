@@ -20,7 +20,7 @@ from .data import CONDITIONS, dataset_hash, generate
 from .evaluate import evaluate
 from .prompts import STRATEGIES, prompt_hashes
 
-DEFAULT_OPTIONS = {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "num_ctx": 8192}
+DEFAULT_OPTIONS = {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "num_ctx": 8192, "num_predict": 1024}
 
 
 def git_commit() -> str:

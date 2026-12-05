@@ -65,6 +65,8 @@ def run_episode(variant: Variant, strategy: str, client, seed: int) -> dict:
             usage["output_tokens"] += resp.get("eval_count", 0) or 0
             usage["model_seconds"] += (resp.get("total_duration", 0) or 0) / 1e9
             msg = resp.get("message", {})
+            if resp.get("done_reason") == "length":
+                usage["truncated"] = usage.get("truncated", 0) + 1
             tool_calls = msg.get("tool_calls") or []
             entry = {"role": "assistant", "content": msg.get("content", "")}
             if tool_calls:
