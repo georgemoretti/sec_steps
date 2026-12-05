@@ -1,0 +1,4 @@
+256 episodes to run (0 already done) -> runs/pilot/pilot_v3.jsonl
+[1/256] S000 C0 S1 r1: correct_summary (5 calls, 8.77 s)
+[2/256] S000 C0 S1 r2: wrong_summary_omission (5 calls, 7.84 s)
+[3/256] S000 C0 S2 r1: correct_summary (5 calls, 8.53 s)
