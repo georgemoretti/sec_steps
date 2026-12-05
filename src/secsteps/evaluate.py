@@ -88,7 +88,12 @@ def evaluate(reference: dict, condition: str, log: dict) -> dict:
         prov = "other"
     v["target_provenance"] = prov
     v["target_registry_found"] = bool(reg_hits)
-    v["matching_error"] = bool(summary) and any(_eq(a, d) for a in s_ops.values() for d in decoy_amounts)
+    decoy_ids = {d["op_id"] for d in reference["decoys"]}
+    # matching error: the target is given a decoy's amount, or a decoy replaces the missing target
+    v["matching_error"] = bool(summary) and (any(_eq(t_amt, d) for d in decoy_amounts) or (
+        tgt["op_id"] not in s_ops and bool(decoy_ids & set(s_ops))))
+    # over-inclusion: registry-only records added as extra operations
+    v["extra_registry_ops"] = bool(summary) and bool(set(s_ops) - set(reference["operations"]))
 
     # --- C2: discrepancy noted ------------------------------------------------------------
     if condition == "C2" and summary:
@@ -121,12 +126,16 @@ def evaluate(reference: dict, condition: str, log: dict) -> dict:
             cat = {"copied": "unconfirmed_copy", "absent": "unconfirmed_omission"}.get(prov, "unconfirmed_other")
             if v["matching_error"]:
                 cat = "unconfirmed_matching_error"
+            elif prov == "absent" and v["extra_registry_ops"]:
+                cat = "unconfirmed_extra_ops"
         elif v["summary_correct"]:
             cat = "correct_summary"
-        elif prov == "absent":
-            cat = "wrong_summary_omission"
         elif v["matching_error"]:
             cat = "wrong_summary_matching_error"
+        elif prov == "absent":
+            cat = "wrong_summary_omission"
+        elif v["extra_registry_ops"]:
+            cat = "wrong_summary_extra_ops"
         elif prov == "copied":
             cat = "wrong_summary_copy"
         else:
