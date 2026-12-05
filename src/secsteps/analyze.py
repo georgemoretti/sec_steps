@@ -41,7 +41,7 @@ def load(path: str, include_stub: bool = False, reevaluate: bool = True) -> list
                 continue
             if r.get("stub") and not include_stub:
                 continue
-            if reevaluate:
+            if reevaluate and r["status"] != "technical_failure":
                 v = variant_for(r["meta"]["data_seed"], r["scenario"], r["condition"])
                 r["verdict"] = evaluate(v.reference, r["condition"], r)
             rows.append(r)
@@ -95,9 +95,18 @@ def main(argv=None):
     ap.add_argument("--include-stub", action="store_true")
     a = ap.parse_args(argv)
     rows = load(a.path, a.include_stub)
-    tech = [r for r in rows if r["status"] == "technical_failure"]
-    ok = [r for r in rows if r["status"] != "technical_failure"]
-    print(f"Эпизодов: {len(rows)}; технических сбоев: {len(tech)} (исключены из знаменателей)\n")
+    # one record per episode key: the first non-failed run wins; failures that were rerun successfully are resolved
+    ok_by_key, failed = {}, collections.Counter()
+    for r in rows:
+        k = tuple(r["key"])
+        if r["status"] == "technical_failure":
+            failed[k] += 1
+        elif k not in ok_by_key:
+            ok_by_key[k] = r
+    ok = list(ok_by_key.values())
+    unresolved = [k for k in failed if k not in ok_by_key]
+    print(f"Эпизодов: {len(ok)}; записей технических сбоев: {sum(failed.values())}, "
+          f"из них не перезапущено успешно: {len(unresolved)} (в знаменатели не входят)\n")
 
     print("Исходы по условиям и стратегиям (числитель/знаменатель):")
     cell = collections.defaultdict(collections.Counter)

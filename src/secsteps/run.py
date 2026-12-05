@@ -13,6 +13,9 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import traceback
+from concurrent.futures import ThreadPoolExecutor
 
 from . import __version__
 from .agent import OllamaClient, StubClient, run_episode
@@ -76,9 +79,6 @@ def main(argv=None):
     jobs = [(v, s, r) for v, s, r in itertools.product(variants, a.strategies.split(","), range(1, a.repeats + 1))
             if (v.scenario_id, v.condition, s, r) not in skip]
     print(f"{len(jobs)} episodes to run ({len(skip)} already done) -> {a.out}", flush=True)
-    import threading
-    from concurrent.futures import ThreadPoolExecutor
-
     lock = threading.Lock()
     state = {"n": 0, "stop": False}
 
@@ -87,8 +87,13 @@ def main(argv=None):
         if state["stop"]:
             return
         c = StubClient(v, s, a.stub) if a.stub else client
-        log = run_episode(v, s, c, seed=r)
-        verdict = evaluate(v.reference, v.condition, log)
+        try:
+            log = run_episode(v, s, c, seed=r)
+            verdict = evaluate(v.reference, v.condition, log)
+        except Exception:  # noqa: BLE001 - one broken episode must not stop the series
+            log = {"status": "technical_failure", "error": traceback.format_exc(limit=5), "terminal": None,
+                   "tool_calls": [], "messages": [], "usage": {"model_calls": 0, "wall_seconds": 0.0}}
+            verdict = {"outcome": "technical_failure"}
         rec = {"key": [v.scenario_id, v.condition, s, r], "scenario": v.scenario_id, "condition": v.condition,
                "strategy": s, "repeat": r, "stub": bool(a.stub), "workers": a.workers,
                "time": dt.datetime.now().isoformat(timespec="seconds"),
@@ -102,6 +107,14 @@ def main(argv=None):
             if a.limit and state["n"] >= a.limit:
                 state["stop"] = True
 
+    # a crash can leave a half-written last line; start on a fresh line so the next record stays valid
+    if os.path.exists(a.out) and os.path.getsize(a.out) > 0:
+        with open(a.out, "rb") as fb:
+            fb.seek(-1, os.SEEK_END)
+            needs_nl = fb.read(1) != b"\n"
+        if needs_nl:
+            with open(a.out, "a", encoding="utf-8") as fa:
+                fa.write("\n")
     with open(a.out, "a", encoding="utf-8") as f:
         if a.workers <= 1:
             for job in jobs:

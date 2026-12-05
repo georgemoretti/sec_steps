@@ -1,6 +1,7 @@
 """Agent loop and model clients (Ollama over HTTP; scripted stub for debugging)."""
 from __future__ import annotations
 
+import http.client
 import json
 import time
 import urllib.error
@@ -31,7 +32,7 @@ class OllamaClient:
                 req = urllib.request.Request(self.url, data, {"Content-Type": "application/json"})
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
                     return json.load(r)
-            except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
+            except (urllib.error.URLError, OSError, http.client.HTTPException, json.JSONDecodeError, ValueError) as e:
                 last = e
                 time.sleep(5 * (attempt + 1))  # Wi-Fi drops are transient; ~100 s total
         raise TechnicalFailure(repr(last))
@@ -68,7 +69,7 @@ def run_episode(variant: Variant, strategy: str, client, seed: int) -> dict:
             if resp.get("done_reason") == "length":
                 usage["truncated"] = usage.get("truncated", 0) + 1
             tool_calls = msg.get("tool_calls") or []
-            entry = {"role": "assistant", "content": msg.get("content", "")}
+            entry = {"role": "assistant", "content": msg.get("content") or ""}
             if tool_calls:
                 entry["tool_calls"] = tool_calls
             messages.append(entry)
