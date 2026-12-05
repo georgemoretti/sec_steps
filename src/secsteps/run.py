@@ -60,6 +60,8 @@ def main(argv=None):
     ap.add_argument("--think", action="store_true")
     ap.add_argument("--stub", choices=["ideal", "copy_s3"], help="scripted agent instead of a model (debug)")
     ap.add_argument("--limit", type=int, default=None, help="stop after N new episodes")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="parallel episodes; needs OLLAMA_NUM_PARALLEL >= workers on the server")
     a = ap.parse_args(argv)
 
     variants = [v for v in generate(a.seed, a.scenarios) if v.condition in a.conditions.split(",")]
@@ -74,23 +76,41 @@ def main(argv=None):
     jobs = [(v, s, r) for v, s, r in itertools.product(variants, a.strategies.split(","), range(1, a.repeats + 1))
             if (v.scenario_id, v.condition, s, r) not in skip]
     print(f"{len(jobs)} episodes to run ({len(skip)} already done) -> {a.out}", flush=True)
-    n_new = 0
-    with open(a.out, "a", encoding="utf-8") as f:
-        for v, s, r in jobs:
-            c = StubClient(v, s, a.stub) if a.stub else client
-            log = run_episode(v, s, c, seed=r)
-            verdict = evaluate(v.reference, v.condition, log)
-            rec = {"key": [v.scenario_id, v.condition, s, r], "scenario": v.scenario_id, "condition": v.condition,
-                   "strategy": s, "repeat": r, "stub": bool(a.stub), "time": dt.datetime.now().isoformat(timespec="seconds"),
-                   "meta": meta, "model": model_info, **log, "verdict": verdict}
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    lock = threading.Lock()
+    state = {"n": 0, "stop": False}
+
+    def work(job, f):
+        v, s, r = job
+        if state["stop"]:
+            return
+        c = StubClient(v, s, a.stub) if a.stub else client
+        log = run_episode(v, s, c, seed=r)
+        verdict = evaluate(v.reference, v.condition, log)
+        rec = {"key": [v.scenario_id, v.condition, s, r], "scenario": v.scenario_id, "condition": v.condition,
+               "strategy": s, "repeat": r, "stub": bool(a.stub), "workers": a.workers,
+               "time": dt.datetime.now().isoformat(timespec="seconds"),
+               "meta": meta, "model": model_info, **log, "verdict": verdict}
+        with lock:  # one writer: each line is a complete episode
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             f.flush()
-            n_new += 1
-            print(f"[{n_new}/{len(jobs)}] {v.scenario_id} {v.condition} {s} r{r}: {verdict['outcome']} "
+            state["n"] += 1
+            print(f"[{state['n']}/{len(jobs)}] {v.scenario_id} {v.condition} {s} r{r}: {verdict['outcome']} "
                   f"({log['usage']['model_calls']} calls, {log['usage']['wall_seconds']} s)", flush=True)
-            if a.limit and n_new >= a.limit:
-                break
+            if a.limit and state["n"] >= a.limit:
+                state["stop"] = True
 
+    with open(a.out, "a", encoding="utf-8") as f:
+        if a.workers <= 1:
+            for job in jobs:
+                work(job, f)
+                if state["stop"]:
+                    break
+        else:
+            with ThreadPoolExecutor(a.workers) as ex:
+                list(ex.map(lambda j: work(j, f), jobs))
 
 if __name__ == "__main__":
     main()

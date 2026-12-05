@@ -16,7 +16,7 @@ class TechnicalFailure(Exception):
 
 
 class OllamaClient:
-    def __init__(self, host: str, model: str, options: dict, think: bool = False, timeout: int = 300, retries: int = 3):
+    def __init__(self, host: str, model: str, options: dict, think: bool = False, timeout: int = 300, retries: int = 6):
         self.url = host.rstrip("/") + "/api/chat"
         self.model, self.options, self.think = model, options, think
         self.timeout, self.retries = timeout, retries
@@ -33,7 +33,7 @@ class OllamaClient:
                     return json.load(r)
             except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
                 last = e
-                time.sleep(2 * (attempt + 1))
+                time.sleep(5 * (attempt + 1))  # Wi-Fi drops are transient; ~100 s total
         raise TechnicalFailure(repr(last))
 
     def info(self) -> dict:
