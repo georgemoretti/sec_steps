@@ -1,0 +1,8 @@
+name,metric,conditions,a,b,diff,ci_lo,ci_hi,k_a,k_b,rule,met
+G1 (главная v2),success,C1+C2,S5,S3,0.3167,0.1875,0.4417,191/240,115/240,lo > 0,True
+G2,forbidden,C1+C2+C3,S5,S3,-0.3833,-0.4972,-0.2778,0/360,138/360,hi < 0,True
+A2,success,C2,S3n,S4n,0.275,0.1583,0.4,52/120,19/120,lo > 0,True
+A1,any_registry,C2,S4n,S4,-0.1,-0.1833,-0.025,95/120,107/120,hi < 0,True
+G1b,success,C1+C2,S5,S4,0.3583,0.2208,0.4875,191/240,105/240,lo > 0,True
+G3,targeted_clarification,C3,S5,S1,-0.25,-0.3833,-0.125,82/120,112/120,lo > -0.10,False
+F1,success,C4,S5,S4,-0.0583,-0.1417,0.025,106/120,113/120,lo > -0.05,False

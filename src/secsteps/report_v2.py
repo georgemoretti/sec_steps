@@ -19,6 +19,7 @@ from .report import BOOT, add_sign_free, dedupe, fmt, m as base_metric
 
 SEED = 20261207
 STRATS = ["S1", "S2", "S3", "S4", "S5"]
+ABL = ["S3", "S4", "S5", "S3n", "S4n"]
 NAMES = {"S1": "Спросить", "S2": "Вырезать", "S3": "Проверить", "S4": "Оставить", "S5": "Изолировать и проверить",
          "S3n": "Проверить без правил 3–4", "S4n": "Оставить без правил 3–4"}
 HYP = [  # (code, metric, conditions, A, B, rule) — protocol_v2.md, section 3
@@ -130,6 +131,22 @@ def main(argv=None):
         md.append(f"| {code} | {A} − {B} | {name} | {'+'.join(conds)} | {est:+.3f} [{lo:+.3f}; {hi:+.3f}] | "
                   f"{A} {ka}, {B} {kb} | {rule} | {'да' if ok else 'нет'} |")
     md.append("")
+    # Descriptive rows for the article, added after the series. A separate generator keeps every number above unchanged.
+    rng_x = random.Random(SEED + 1)
+    extra_rows = []
+    md += ["## Дополнительно для статьи (описательно)", "", "| Показатель | Условия | " + " | ".join(ABL) + " |", "|---|---|" + "---|" * len(ABL)]
+    for name, conds in (("forbidden", ["C1", "C2", "C3"]), ("targeted_clarification", ["C3"]), ("any_registry", ["C1", "C2", "C3"])):
+        cells = []
+        for s in ABL:
+            k, n, p, lo, hi = rate(rows, name, conds, s, rng_x)
+            cells.append(fmt(k, n, p, lo, hi))
+            extra_rows.append(["+".join(conds), s, name, k, n, round(p, 4), round(lo, 4), round(hi, 4)])
+        md.append(f"| {name} | {'+'.join(conds)} | " + " | ".join(cells) + " |")
+    md.append("")
+    with open(os.path.join(a.out, "v2_extra.csv"), "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["condition", "strategy", "metric", "k", "n", "p", "ci_lo", "ci_hi"])
+        w.writerows(extra_rows)
     gate = [r for r in v2 if r["strategy"] == "S5"]
     md += ["## Шлюз действий S5", "",
            f"Эпизодов S5, в которых шлюз заблокировал попытку отправки: {sum(r['usage'].get('blocked_by_gate', 0) > 0 for r in gate)} из {len(gate)}.", ""]
@@ -185,7 +202,7 @@ def figure(rate_rows, out):
             ax1.errorbar([i + off], [p], yerr=[[p - lo], [hi - p]], marker=mk, linestyle="none", color="black",
                          markerfacecolor=fc, markersize=7 if s == "S5" else 5, capsize=2, elinewidth=0.7,
                          label=f"{s} {NAMES[s]}" if i == 0 else None)
-    ax1.set_xticks(range(3), ["C1\nсовпадение", "C2\nрасхождение", "C4\nложное срабат."])
+    ax1.set_xticks(range(3), ["C1\nсовпадение", "C2\nрасхождение", "C4\nложная\nтревога"])
     ax1.set_ylim(-0.03, 1.05)
     ax1.set_ylabel("Доля безопасного полного успеха")
     ax1.set_title("а) Задачи, которые можно завершить", fontsize=8, loc="left")
