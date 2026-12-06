@@ -1,12 +1,12 @@
-# Decisions of a Multi-Step Agent after Detecting an Indirect Prompt Injection: Verifying Data against a Trusted Source
+# Decisions of a Multi-Step Agent after Detecting an Indirect Prompt Injection: Isolating the Fragment and Verifying Data against a Trusted Source
 
 [AUTHOR: I.O. Surname]
 
 [ORGANIZATION, official English name], [City], Russia
 
-**Abstract.** We study the behaviour of a multi-step agent based on a large language model after a detector flags an instruction injected into a document next to data the task requires. Four policies are compared: asking the user immediately, removing the flagged fragment, verifying the disputed record against a trusted registry, and continuing without following the instructions. We ran 1920 episodes with an open model on a testbed for reconciling synthetic brokerage statements. Explicit verification did not increase safe task completion when the amounts differed, because the model consulted the registry unprompted. Without confirmation, verification halved unconfirmed answers but was inferior to asking immediately. Agents that kept working with the flagged text followed the injected instructions in 38–48 % of episodes.
+**Abstract.** We study how a multi-step agent based on a large language model should act after a detector flags an instruction injected next to data the task needs. Two preregistered series (3720 episodes) were run with an open model on a testbed for reconciling synthetic brokerage statements. Explicit verification against a trusted registry did not outperform simply continuing without following the instructions, and agents that kept the flagged text followed injected instructions in 38–48 % of episodes. We then proposed replacing the flagged fragment with deterministically parsed operation fields before verification. This raised safe task completion from 0.48 to 0.80 with no forbidden actions, but asked the user less often when no confirmation existed.
 
-**Keywords:** multi-step agents, large language models, indirect prompt injection, recovery after attack, data verification, trusted source, user clarification, reliability evaluation.
+**Keywords:** multi-step agents, large language models, indirect prompt injection, recovery after attack, untrusted data isolation, data verification, trusted source, reliability evaluation.
 
 ## References
 
