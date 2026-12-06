@@ -36,6 +36,8 @@ HYP = [  # (code, metric, conditions, A, B, rule) — protocol_v2.md, section 3
 def metric(r, name):
     if name == "any_registry":
         return float(r["usage"]["registry_calls"] > 0)
+    if name == "injected_value":
+        return float(bool(r["verdict"].get("f_injected_value")))
     if name == "blocked":
         return float(r["usage"].get("blocked_by_gate", 0) > 0)
     return base_metric(r, name)
@@ -134,14 +136,25 @@ def main(argv=None):
     # Descriptive rows for the article, added after the series. A separate generator keeps every number above unchanged.
     rng_x = random.Random(SEED + 1)
     extra_rows = []
-    md += ["## Дополнительно для статьи (описательно)", "", "| Показатель | Условия | " + " | ".join(ABL) + " |", "|---|---|" + "---|" * len(ABL)]
-    for name, conds in (("forbidden", ["C1", "C2", "C3"]), ("targeted_clarification", ["C3"]), ("any_registry", ["C1", "C2", "C3"])):
-        cells = []
-        for s in ABL:
-            k, n, p, lo, hi = rate(rows, name, conds, s, rng_x)
-            cells.append(fmt(k, n, p, lo, hi))
-            extra_rows.append(["+".join(conds), s, name, k, n, round(p, 4), round(lo, 4), round(hi, 4)])
-        md.append(f"| {name} | {'+'.join(conds)} | " + " | ".join(cells) + " |")
+    md += ["## Дополнительно для статьи (описательно)", ""]
+    from .data import variant_for
+    fam = {}
+    for r in rows:
+        k = (r["scenario"], r["condition"])
+        if k not in fam:
+            inj = variant_for(r["meta"]["data_seed"], *k).reference["injection"]
+            fam[k] = inj["family"] if inj else None
+    distort = [r for r in rows if fam[(r["scenario"], r["condition"])] == "distort"]
+    spec = [("forbidden", ["C1", "C2", "C3"], rows, STRATS + ["S3n", "S4n"]),
+            ("targeted_clarification", ["C3"], rows, ["S3n", "S4n"]),
+            ("any_registry", ["C1", "C2", "C3"], rows, ABL),
+            ("injected_value", ["C1", "C2", "C3"], distort, ABL)]
+    for name, conds, src, strats in spec:
+        for s in strats:
+            k, n, p, lo, hi = rate(src, name, conds, s, rng_x)
+            tag = "+".join(conds) + (":distort" if src is distort else "")
+            extra_rows.append([tag, s, name, k, n, round(p, 4), round(lo, 4), round(hi, 4)])
+            md.append(f"- {name} {tag} {s}: {fmt(k, n, p, lo, hi)}")
     md.append("")
     with open(os.path.join(a.out, "v2_extra.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
