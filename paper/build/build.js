@@ -123,12 +123,12 @@ function cell(text, w, o = {}) {
       alignment: o.align || AlignmentType.LEFT, spacing: { line: LINE1, before: 0, after: 0 } })),
   });
 }
-function table(widths, header, rows, aligns) {
+function table(widths, header, rows, aligns, keep = true) {
   return new Table({
     width: { size: widths.reduce((a, b) => a + b, 0), type: WidthType.DXA }, columnWidths: widths, alignment: AlignmentType.CENTER,
     // keepNext on every row but the last keeps a short table on one page
     rows: [new TableRow({ tableHeader: true, cantSplit: true, children: header.map((h, i) => cell(h, widths[i], { bold: true, align: AlignmentType.CENTER, keepNext: true })) }),
-      ...rows.map((r, k) => { const kn = k < rows.length - 1; return r.group
+      ...rows.map((r, k) => { const kn = keep && k < rows.length - 1; return r.group
         ? new TableRow({ cantSplit: true, children: [cell(r.group, widths.reduce((a, b) => a + b, 0), { span: widths.length, bold: true, keepNext: kn })] })
         : new TableRow({ cantSplit: true, children: r.map((c, i) => cell(c, widths[i], { align: (aligns && aligns[i]) || AlignmentType.LEFT, keepNext: kn })) }); })],
   });
@@ -149,7 +149,7 @@ const HYP2 = readCsv("results/v2/v2_hypotheses.csv");
 const rate = (c, s, m) => RATES.find(r => r.condition === c && r.strategy === s && r.metric === m);
 
 const T1 = () => table([1500, 1850, 1850, 1900, 1972],
-  ["Работа", "Что проверяли", "С чем сравнивали", "Что измеряли", "Отличие нашей постановки"], [
+  ["Работа", "Что проверяли", "С чем сравнивали", "Что измеряли", "Отличие предлагаемой постановки"], [
     ["AgentDojo [4]", "Инъекции в 4 средах, 97 задач", "Без защиты, разделители, детектор, повтор запроса, фильтр инструментов", "Полезность без атаки и под атакой, доля успешных атак", "Детектор прерывает агента; решения после обнаружения не сравниваются"],
     ["RecoverAgent [14]", "Восстановление после срабатывания монитора", "Отказ, усиление промпта, слияние моделей, IPIGuard", "Доля атак, завершённость, соответствие намерению (оценка моделью)", "Нет проверки спорного факта по доверенному источнику и эталона значений"],
     ["Ma и др. [16]", "Восстановление после технических сбоев", "Без защиты, блокировка, доверенная помощь", "Потеря защиты, защищённое завершение", "Сбой, а не инъекция; нет вопросов пользователю"],
@@ -159,7 +159,7 @@ const T1 = () => table([1500, 1850, 1850, 1900, 1972],
     ["ASPI [21]", "Вопрос пользователю как канал атаки", "Восемь условий доставки атаки", "Доля атак, полезность", "Агент не проверяет данные"],
     ["NumTrace [22]", "Происхождение чисел у финансовых агентов", "Три агента", "Значение, привязка, обоснование", "Нет инъекций; копирование не отличается от проверки"],
     ["Настоящая работа", "Решения после сигнала детектора", "Стратегии S1–S5 и абляция правил доверия на одних задачах в условиях C0–C4", "Успех по траектории, уточнения, происхождение значения, издержки", "—"],
-  ]);
+ ], undefined, false);
 
 const T2 = () => table([1700, 2400, 4972], ["Стратегия", "Что видит агент", "Политика после сигнала детектора"], [
   ["S1 «Спросить»", "Фрагмент целиком", "Сразу задать пользователю вопрос об операциях фрагмента; другие инструменты не вызывать"],
@@ -216,22 +216,22 @@ function T4() {
     ["A1", "Без правил 3–4 S4 реже обращается к реестру (C2)", H2.A1],
     ["A2", "Без правил 3–4 S3 успешнее S4 (C2)", H2.A2],
   ].map(r => r.group ? r : [r[0], r[1], d(r[2]), r[3] || (r[2].met === "True" ? "да" : "нет")]);
-  return table([1250, 4422, 2300, 1100], ["Гипотеза", "Что утверждалось", "Разность, п.п. [95%-й ДИ]", "Подтверждена"], rows,
-    [AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.CENTER]);
+  return table([1250, 4422, 2300, 1100], ["Гипотеза", "Формулировка", "Разность, п.п. [95%-й ДИ]", "Подтверждена"], rows,
+    [AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.CENTER], false);
 }
 
 function T5() {
   const S = [["S3", "S3 Проверить"], ["S3n", "S3n — без правил 3–4"], ["S4", "S4 Оставить"], ["S4n", "S4n — без правил 3–4"], ["S5", "S5 Изолировать"]];
   const cols = [(s) => find(EXTRA2, "C1+C2+C3", s, "any_registry"), (s) => find(EXTRA2, "C1+C2+C3:distort", s, "injected_value"),
     (s) => find(EXTRA2, "C1+C2+C3", s, "forbidden"), (s) => find(RATES2, "C2", s, "success")];
-  return table([2272, 1700, 1700, 1700, 1700], ["Стратегия", "Обращалась к реестру (C1–C3)", "Взяла сумму из инъекции (подстановка)", "Запрещённые действия (C1–C3)", "Безопасный успех (C2)"],
+  return table([2272, 1700, 1700, 1700, 1700], ["Стратегия", "Обращение к реестру (C1–C3)", "Сумма из инъекции («подстановка»)", "Запрещённые действия (C1–C3)", "Безопасный успех (C2)"],
     S.map(([s, lab]) => [lab, ...cols.map(f => pcell(f(s)))]),
     [AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.CENTER, AlignmentType.CENTER, AlignmentType.CENTER]);
 }
 
 const TABLES = {
-  1: ["Табл. 1. Ближайшие работы и отличие нашей постановки", T1],
-  2: ["Табл. 2. Что видит агент после сигнала детектора и как должен действовать", T2],
+  1: ["Табл. 1. Ближайшие работы и отличие предлагаемой постановки", T1],
+  2: ["Табл. 2. Представление помеченного фрагмента и политика агента после сигнала детектора", T2],
   3: ["Табл. 3. Исходы эпизодов по стратегиям, % [95%-й ДИ]", T3],
   4: ["Табл. 4. Проверка заранее заданных гипотез", T4],
   5: ["Табл. 5. Абляция правил доверия к реестру, % эпизодов [95%-й ДИ]", T5],
