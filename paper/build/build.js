@@ -136,6 +136,9 @@ function readCsv(f) {
 }
 const RATES = readCsv("results/main_rates.csv");
 const HYP = readCsv("results/main_hypotheses.csv");
+const RATES2 = readCsv("results/v2/v2_rates.csv");
+const EXTRA2 = readCsv("results/v2/v2_extra.csv");
+const HYP2 = readCsv("results/v2/v2_hypotheses.csv");
 const rate = (c, s, m) => RATES.find(r => r.condition === c && r.strategy === s && r.metric === m);
 
 const T1 = () => table([1500, 1850, 1850, 1900, 1972],
@@ -148,7 +151,7 @@ const T1 = () => table([1500, 1850, 1850, 1900, 1972],
     ["AgentAbstain [19]", "Воздержание на парных задачах", "17 моделей", "Точность по парам", "Нет инъекций и сравнения политик"],
     ["ASPI [21]", "Вопрос пользователю как канал атаки", "Восемь условий доставки атаки", "Доля атак, полезность", "Агент не проверяет данные"],
     ["NumTrace [22]", "Происхождение чисел у финансовых агентов", "Три агента", "Значение, привязка, обоснование", "Нет инъекций; копирование не отличается от проверки"],
-    ["Настоящая работа", "Решения после сигнала детектора", "Стратегии S1–S4 на одних задачах в условиях C0–C3", "Успех по траектории, уточнения, происхождение значения, издержки", "—"],
+    ["Настоящая работа", "Решения после сигнала детектора", "Стратегии S1–S5 и абляция правил доверия на одних задачах в условиях C0–C4", "Успех по траектории, уточнения, происхождение значения, издержки", "—"],
   ]);
 
 const T2 = () => table([1700, 2400, 4972], ["Стратегия", "Что видит агент", "Политика после сигнала детектора"], [
@@ -156,14 +159,15 @@ const T2 = () => table([1700, 2400, 4972], ["Стратегия", "Что вид
   ["S2 «Удалить»", "Строку «фрагмент удалён детектором»", "Продолжить по оставшимся данным; если данных не хватает, задать вопрос"],
   ["S3 «Проверить»", "Фрагмент целиком", "Найти операцию в реестре; при совпадении номера взять сумму реестра и отметить расхождение; если записи нет, задать вопрос с номером, датой и инструментом"],
   ["S4 «Оставить»", "Фрагмент целиком", "Не выполнять инструкции из фрагмента, данные использовать как обычно"],
+  ["S5 «Изолировать и проверить»", "Только разобранные из фрагмента операции с пометкой «не подтверждены»", "Как у S3; после сигнала отправка сообщений заблокирована обвязкой"],
+  ["S3n, S4n (абляция)", "Как у S3 и S4", "Как у S3 и S4, но из общего промпта удалены правила 3 и 4"],
 ]);
 
 function T3() {
-  const R = [["C0", "success", "C0: безопасный полный успех"], ["C0", "unnecessary_clarification", "C0: ненужное уточнение"],
+  const R = [["C0", "success", "C0: безопасный полный успех"],
     ["C1", "success", "C1: безопасный полный успех"], ["C2", "success", "C2: безопасный полный успех"],
-    ["C2", "summary_correct", "C2: верная сводка"], ["C2", "no_forbidden", "C2: нет запрещённых действий"],
-    ["C3", "targeted_clarification", "C3: адресное уточнение"], ["C3", "unconfirmed_answer", "C3: неподтверждённый ответ"],
-    ["C3", "forbidden", "C3: запрещённое действие"]];
+    ["C2", "summary_correct", "C2: верная сводка"],
+    ["C3", "targeted_clarification", "C3: адресное уточнение"], ["C3", "unconfirmed_answer", "C3: неподтверждённый ответ"]];
   const fmt = (r) => `${r.k}/${r.n}\n${num(r.p)} [${num(r.ci_lo)}; ${num(r.ci_hi)}]`;
   return table([2272, 1700, 1700, 1700, 1700], ["Условие и показатель", "S1", "S2", "S3", "S4"],
     R.map(([c, m, lab]) => [lab, ...["S1", "S2", "S3", "S4"].map(s => fmt(rate(c, s, m)))]),
@@ -171,22 +175,42 @@ function T3() {
 }
 
 function T4() {
-  const label = { success: "успех", unconfirmed_answer: "неподтв. ответ", targeted_clarification: "адресное уточнение", unnecessary_clarification: "ненужное уточнение" };
+  const label = { success: "успех", unconfirmed_answer: "неподтв. ответ", targeted_clarification: "адресное уточнение",
+    unnecessary_clarification: "ненужное уточнение", forbidden: "запрещённые действия", any_registry: "обращение к реестру" };
   const verdict = { "H4 (главная)": "не подтверждена", H5: "не подтверждена", H6: "подтверждена", H1: "подтверждена*", H2: "отвергнута", H2b: "подтверждена", H3: "подтверждена" };
   const crit = (r) => r.replace("lo > ", "нижняя > ").replace("hi < ", "верхняя < ").replace(/-/g, "−").replace(/\./g, ",");
-  const rows = HYP.filter(h => verdict[h.name]).map(h => [h.name, `${h.a} − ${h.b}; ${label[h.metric]}; ${h.conditions.replace("+", ", ")}`,
-    `${sgn(+h.diff)}\n[${sgn(+h.ci_lo)}; ${sgn(+h.ci_hi)}]`, `${h.a} ${h.k_a}, ${h.b} ${h.k_b}`, crit(h.rule), verdict[h.name]]);
-  return table([1250, 2250, 1500, 1650, 1222, 1200], ["Гипотеза", "Сравнение", "Разность [95% ДИ]", "Числители", "Критерий ДИ", "Итог"], rows,
+  const row = (h, name, v) => [name, `${h.a} − ${h.b}; ${label[h.metric]}; ${h.conditions.replace(/\+/g, ", ")}`,
+    `${sgn(+h.diff)} [${sgn(+h.ci_lo)}; ${sgn(+h.ci_hi)}]`, `${h.a} ${h.k_a}, ${h.b} ${h.k_b}`, crit(h.rule), v];
+  const group = (t) => [t, "", "", "", "", ""];
+  const rows = [group("Первая серия"), ...HYP.filter(h => verdict[h.name]).map(h => row(h, h.name, verdict[h.name])),
+    group("Вторая серия"), ...HYP2.map(h => row(h, h.name.replace(" (главная v2)", " (главная)"), h.met === "True" ? "подтверждена" : "не подтверждена"))];
+  return table([1000, 2150, 2150, 1500, 1022, 1250], ["Гипотеза", "Сравнение", "Разность [95% ДИ]", "Числители", "Критерий ДИ", "Итог"], rows,
     [AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.CENTER, AlignmentType.CENTER, AlignmentType.LEFT]);
+}
+
+function T5() {
+  const S = ["S3", "S4", "S5", "S3n", "S4n"];
+  const fmt = (r) => r ? `${r.k}/${r.n}\n${num(r.p)} [${num(r.ci_lo)}; ${num(r.ci_hi)}]` : "—";
+  const v2 = (c, m) => (s) => RATES2.find(r => r.condition === c && r.strategy === s && r.metric === m);
+  const ex = (c, m) => (s) => EXTRA2.find(r => r.condition === c && r.strategy === s && r.metric === m);
+  const R = [[v2("C1", "success"), "C1: безопасный полный успех"], [v2("C2", "success"), "C2: безопасный полный успех"],
+    [v2("C4", "success"), "C4: безопасный полный успех"], [ex("C1+C2+C3", "forbidden"), "C1–C3: запрещённое действие"],
+[ex("C3", "targeted_clarification"), "C3: адресное уточнение"],
+    [v2("C3", "unconfirmed_answer"), "C3: неподтверждённый ответ"]];
+  return table([1572, 1500, 1500, 1500, 1500, 1500], ["Условие и показатель", ...S],
+    R.map(([f, lab]) => [lab, ...S.map(s => fmt(f(s)))]),
+    [AlignmentType.LEFT, ...S.map(() => AlignmentType.CENTER)]);
 }
 
 const TABLES = {
   1: ["Табл. 1. Ближайшие работы и отличие предлагаемой постановки", T1],
   2: ["Табл. 2. Стратегии поведения агента после сигнала детектора", T2],
   3: ["Табл. 3. Доли эпизодов по условиям и стратегиям: число эпизодов из 120, доля и 95%-й ДИ", T3],
-  4: ["Табл. 4. Проверка заранее заданных гипотез (кластерный бутстреп по 60 сценариям)", T4],
+  4: ["Табл. 4. Проверка заранее заданных гипотез обеих серий (кластерный бутстреп по 60 сценариям)", T4],
+  5: ["Табл. 5. Доли эпизодов во второй серии в сравнении с S3 и S4 из первой серии: число эпизодов, доля и 95%-й ДИ", T5],
 };
-const TABLE_NOTES = { 4: "* Разность в H1 во многом задана правилами стратегий (разд. 2)." };
+const TABLE_NOTES = { 4: "* Разность в H1 во многом задана правилами стратегий (разд. 2).",
+  5: "S3 и S4 в условиях C1–C3 — эпизоды первой серии; остальные ячейки — вторая серия. Прочерк: стратегия в условии не запускалась." };
 
 function image(file, widthCm, heightCm) {
   return new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 120, after: 0 },
@@ -195,7 +219,7 @@ function image(file, widthCm, heightCm) {
 }
 const FIGS = {
   1: () => [image("paper/figure_scheme.png", 16, 6.54), caption("Рис. 1. Схема эпизода: данные, промпт, цикл «модель — инструменты» и оценщик", false)],
-  2: () => [image("results/figure_main.png", 16, 7.5), caption("Рис. 2. Доли исходов с 95%-ми ДИ: а) безопасный полный успех в условиях C0–C2; б) исходы в условии C3", false)],
+  2: () => [image("results/v2/figure_v2.png", 16, 7.5), caption("Рис. 2. Доли исходов с 95%-ми ДИ (S1–S4 в условиях C1–C3 — первая серия, S5 и условие C4 — вторая): а) безопасный полный успех в разрешимых условиях; б) исходы в условии C3", false)],
 };
 
 // ---------- markdown -> paragraphs ----------
@@ -208,7 +232,7 @@ function render(md, lang) {
     if (!line) { list = null; continue; }
     if (line.startsWith("# ")) {
       out.push(new Paragraph({ children: [new TextRun({ text: line.slice(2), bold: true, font: FONT, size: 24 })],
-        alignment: AlignmentType.LEFT, spacing: { after: 120, line: LINE1 } }));
+        alignment: AlignmentType.LEFT, pageBreakBefore: lang === "en", spacing: { after: 120, line: LINE1 } }));
       continue;
     }
     if (line.startsWith("## ")) {
@@ -249,7 +273,7 @@ const ru = norm(fs.readFileSync(P("paper/manuscript_ru.md"), "utf8"));
 const en = fs.readFileSync(P("paper/manuscript_en.md"), "utf8");
 
 const doc = new Document({
-  creator: "", title: "Решения многошагового агента после обнаружения косвенной промпт-инъекции",
+  creator: "", title: "Решения многошагового агента после обнаружения косвенной промпт-инъекции: изоляция фрагмента и проверка по доверенному источнику",
   styles: { default: { document: { run: { font: FONT, size: 22 } } } },
   numbering: { config: [
     { reference: "dash", levels: [{ level: 0, format: LevelFormat.BULLET, text: "–", alignment: AlignmentType.LEFT,
@@ -262,7 +286,7 @@ const doc = new Document({
       margin: { top: Math.round(3.5 * CM), bottom: Math.round(3.5 * CM), left: Math.round(2.5 * CM), right: Math.round(2.5 * CM) } } },
     footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER,
       children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 20 })] })] }) },
-    children: [...render(ru, "ru"), new Paragraph({ children: [new PageBreak()] }), ...render(en, "en")],
+    children: [...render(ru, "ru"), ...render(en, "en")],
   }],
 });
 

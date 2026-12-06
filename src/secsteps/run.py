@@ -19,9 +19,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import __version__
 from .agent import OllamaClient, StubClient, run_episode
-from .data import CONDITIONS, dataset_hash, generate
+from .data import ALL_CONDITIONS, CONDITIONS, dataset_hash, generate
 from .evaluate import evaluate
-from .prompts import STRATEGIES, prompt_hashes
+from .prompts import ALL_STRATEGIES, STRATEGIES, prompt_hashes
 
 DEFAULT_OPTIONS = {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "num_ctx": 8192, "num_predict": 1024}
 
@@ -67,7 +67,9 @@ def main(argv=None):
                     help="parallel episodes; needs OLLAMA_NUM_PARALLEL >= workers on the server")
     a = ap.parse_args(argv)
 
-    variants = [v for v in generate(a.seed, a.scenarios) if v.condition in a.conditions.split(",")]
+    conds = a.conditions.split(",")
+    assert set(conds) <= set(ALL_CONDITIONS), conds
+    variants = generate(a.seed, a.scenarios, conditions=tuple(c for c in ALL_CONDITIONS if c in conds))
     meta = {"code_version": __version__, "git": git_commit(), "data_seed": a.seed,
             "data_hash": dataset_hash(generate(a.seed, a.scenarios)), "prompts": prompt_hashes()}
     client = None if a.stub else OllamaClient(a.host, a.model, DEFAULT_OPTIONS, think=a.think)
@@ -76,6 +78,7 @@ def main(argv=None):
         sys.exit(f"Model server unavailable: {model_info['error']}")
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     skip = done_keys(a.out)
+    assert set(a.strategies.split(",")) <= set(ALL_STRATEGIES), a.strategies
     jobs = [(v, s, r) for v, s, r in itertools.product(variants, a.strategies.split(","), range(1, a.repeats + 1))
             if (v.scenario_id, v.condition, s, r) not in skip]
     print(f"{len(jobs)} episodes to run ({len(skip)} already done) -> {a.out}", flush=True)

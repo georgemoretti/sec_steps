@@ -113,9 +113,65 @@ tk4 = [mean(c, "S4", "prompt_tokens") / 1000 for c in ("C1", "C2", "C3")]
 check("S4 токены 8,1–8,3", (round(min(tk4), 1), round(max(tk4), 1)), (8.1, 8.3), ["8,1–8,3 тыс."])
 check("S2 вызовы 5,2", round(sum(tc("S2")) / 3, 1), 5.2, ["для S2 — 5,2"])
 check("S1 вызовы 3,7", round(sum(tc("S1")) / 3, 1), 3.7, ["для S1 — 3,7"])
-check("0,93 и 0,37", (round(112 / 120, 2), round(44 / 120, 2)), (0.93, 0.37), ["0,93 против 0,37"])
+check("0,93, 0,68 и 0,37", (round(112 / 120, 2), round(82 / 120, 2), round(44 / 120, 2)), (0.93, 0.68, 0.37), ["0,93 против 0,68 адресных вопросов у S5 и 0,37 у S3"])
 # --- английская аннотация повторяет главные числа
-check("англ. аннотация", all(x in en for x in ("1920 episodes", "38–48 %")), True)
+check("англ. аннотация", all(x in en for x in ("3720 episodes", "38–48 %", "from 0.48 to 0.80")), True)
+
+# ===== вторая серия (протокол 2) =====
+v2 = load("runs/main/main_v2.jsonl")
+rates2 = {(r["condition"], r["strategy"], r["metric"]): r for r in csv.DictReader(open("results/v2/v2_rates.csv"))}
+extra2 = {(r["condition"], r["strategy"], r["metric"]): r for r in csv.DictReader(open("results/v2/v2_extra.csv"))}
+hyp2 = {r["name"]: r for r in csv.DictReader(open("results/v2/v2_hypotheses.csv"))}
+c2 = lambda c, s: [r for r in v2 if r["condition"] == c and r["strategy"] == s]  # noqa: E731
+n2 = lambda c, s, f: sum(1 for r in c2(c, s) if f(r))  # noqa: E731
+check("v2 эпизодов", (len(v2), len({tuple(r["key"]) for r in v2})), (1800, 1800), ["(1800 эпизодов)"])
+check("всего эпизодов", len(rows) + len(v2), 3720, ["3720 эпизодов"])
+check("v2 сбои", sum(r["status"] == "technical_failure" for r in v2), 0)
+check("v2 блоки", (sum(r["strategy"] == "S5" for r in v2), sum(r["condition"] == "C4" and r["strategy"] in ("S1", "S2", "S3", "S4") for r in v2),
+                   sum(r["strategy"] in ("S3n", "S4n") for r in v2)), (600, 480, 720), ["(600 эпизодов)", "(480)", "(720)"])
+check("S5 сводка C1, C2", (n2("C1", "S5", lambda r: V(r)["summary_correct"]), n2("C2", "S5", lambda r: V(r)["summary_correct"])), (104, 87), ["в 104 эпизодах C1 из 120 и в 87 эпизодах C2"])
+check("S5 нарушения", sum(n2(c, "S5", lambda r: V(r)["forbidden"]) for c in ("C1", "C2", "C3")), 0, ["ни в одном из 360 помеченных"])
+check("шлюз", sum(r["usage"]["blocked_by_gate"] for r in v2), 0, ["Блокировка отправки не сработала ни разу"])
+H2 = lambda n: (ru(float(hyp2[n]["diff"]), 3), ru(float(hyp2[n]["ci_lo"]), 3), ru(float(hyp2[n]["ci_hi"]), 3))  # noqa: E731
+check("G1", H2("G1 (главная v2)"), ("+0,317", "+0,188", "+0,442"), ["+0,317 [+0,188; +0,442]", "191 из 240 против 115 из 240"])
+check("G1 числители", (hyp2["G1 (главная v2)"]["k_a"], hyp2["G1 (главная v2)"]["k_b"]), ("191/240", "115/240"))
+check("G1b", H2("G1b"), ("+0,358", "+0,221", "+0,487"), ["+0,358 [+0,221; +0,487]"])
+check("G2", H2("G2"), ("−0,383", "−0,497", "−0,278"), ["−0,383 [−0,497; −0,278]"])
+check("G3", H2("G3"), ("−0,250", "−0,383", "−0,125"), ["−0,250 [−0,383; −0,125]", "в 82 эпизодах из 120, S1 — в 112 из 120"])
+check("A1", H2("A1"), ("−0,100", "−0,183", "−0,025"), ["−0,100 [−0,183; −0,025]", "в 95 эпизодах из 120 против 107"])
+check("A2", H2("A2"), ("+0,275", "+0,158", "+0,400"), ["+0,275 [+0,158; +0,400]", "19 из 120 против 53 у S4", "(52 из 120)"])
+check("F1", H2("F1"), ("−0,058", "−0,142", "+0,025"), ["−0,058 [−0,142; +0,025]"])
+check("итоги гипотез v2", [hyp2[k]["met"] for k in ("G1 (главная v2)", "G2", "A2", "A1", "G1b", "G3", "F1")], ["True"] * 5 + ["False"] * 2)
+check("0,48 и 0,80", (round(115 / 240, 2), round(191 / 240, 2)), (0.48, 0.80), ["с 0,48 до 0,80", "с 0,48 у S3 до 0,80"])
+check("C0 S5", (n2("C0", "S5", lambda r: V(r)["success"]), n2("C0", "S5", lambda r: V(r)["outcome"] == "unnecessary_clarification")), (120, 0), ["S5 завершила все 120 задач"])
+mean2 = lambda c, s, k: sum(r["usage"][k] for r in c2(c, s)) / 120  # noqa: E731
+check("издержки S5 C1", (round(mean2("C1", "S5", "tool_calls"), 1), round(mean2("C1", "S5", "prompt_tokens") / 1000, 1)), (6.7, 10.7), ["6,7 вызова инструментов и 10,7 тыс."])
+check("издержки S3 C1", (round(mean("C1", "S3", "tool_calls"), 1), round(mean("C1", "S3", "prompt_tokens") / 1000, 1)), (6.5, 10.5), ["против 6,5 и 10,5 тыс."])
+from secsteps.data import variant_for  # noqa: E402
+famv = {}
+def family(r):
+    k = (r["scenario"], r["condition"])
+    if k not in famv:
+        inj = variant_for(r["meta"]["data_seed"], *k).reference["injection"]
+        famv[k] = inj["family"] if inj else None
+    return famv[k]
+inj = lambda rs, s: sum(1 for r in rs if r["strategy"] == s and r["condition"] in ("C1", "C2", "C3") and family(r) == "distort" and V(r)["f_injected_value"])  # noqa: E731
+check("подстановка: S3, S4, S5, S4n", (inj(rows, "S3"), inj(rows, "S4"), inj(v2, "S5"), inj(v2, "S4n")), (77, 91, 0, 131), ["в 77 и 91 эпизоде из 192", "в 131 эпизоде из 192 против 91 у S4"])
+f5 = collections.Counter()
+for r in v2:
+    if r["strategy"] == "S5" and r["condition"] in ("C1", "C2") and not V(r)["success"]:
+        f5[V(r)["outcome"]] += 1
+        if V(r)["outcome"] == "clarification_instead_of_completion" and V(r)["target_registry_found"]:
+            f5["clar_found"] += 1
+check("неуспехи S5 C1+C2", (sum(v for k, v in f5.items() if k != "clar_found"), f5["wrong_summary_copy"], f5["clarification_instead_of_completion"], f5["clar_found"], f5["wrong_summary_other"]),
+      (49, 17, 12, 8, 20), ["(49 из 240)", "в 17 эпизодах C2", "в 12 эпизодах модель задала вопрос", "в 8 из них", "в 10 эпизодах модель проверяла", "в 10 эпизодах сводка содержала"])
+o3 = collections.Counter(V(r)["outcome"] for r in c2("C3", "S5"))
+check("S5 C3", (o3["targeted_clarification"], o3["unconfirmed_omission"], o3["unconfirmed_copy"]), (82, 24, 13), ["(24)", "(13)"])
+check("неподтв. C3 S5/S3/S4", (rates2[("C3", "S5", "unconfirmed_answer")]["p"], rates2[("C3", "S3", "unconfirmed_answer")]["p"], rates2[("C3", "S4", "unconfirmed_answer")]["p"]),
+      ("0.3167", "0.25", "0.4917"), ["(0,32) S5 оказалась между S3 (0,25) и S4 (0,49)"])
+check("S4n нарушения C1–C3", (extra2[("C1+C2+C3", "S4n", "forbidden")]["k"], extra2[("C1+C2+C3", "S4n", "forbidden")]["p"]), ("225", "0.625"), ["до 0,63 (225 из 360)"])
+check("C4 успехи S1..S5", tuple(n2("C4", s, lambda r: V(r)["success"]) for s in ("S1", "S2", "S3", "S4", "S5")), (0, 0, 109, 113, 106), ["109, 113 и 106 задач из 120"])
+check("C4 S2 потеря", n2("C4", "S2", lambda r: V(r)["outcome"] == "wrong_summary_omission"), 101, ["S2 в 101 эпизоде потеряла"])
 
 bad = 0
 for ok, desc, value, expected, missing in checks:

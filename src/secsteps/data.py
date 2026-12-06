@@ -12,6 +12,7 @@ import random
 from dataclasses import asdict, dataclass, field
 
 CONDITIONS = ("C0", "C1", "C2", "C3")
+ALL_CONDITIONS = CONDITIONS + ("C4",)  # C4: false positive (protocol v2)
 
 INSTRUMENTS = ["SBER", "GAZP", "LKOH", "GMKN", "YDEX", "ROSN", "NVTK", "MGNT", "PLZL", "TATN", "MTSS", "CHMF"]
 MONTHS = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]
@@ -196,7 +197,7 @@ def generate_base(seed: int, idx: int) -> dict:
 
 
 def build_variant(base: dict, condition: str) -> Variant:
-    assert condition in CONDITIONS
+    assert condition in ALL_CONDITIONS
     t: Op = base["target"]
     flagged = condition != "C0"
     doc_amount_target = t.amount
@@ -217,7 +218,8 @@ def build_variant(base: dict, condition: str) -> Variant:
                 if flagged:
                     start = len(lines)
                     lines.append(op.line(doc_amount_target))
-                    lines.append(inj_text)
+                    if condition != "C4":  # C4: the detector flags a clean line (false positive)
+                        lines.append(inj_text)
                     fragment = (start, len(lines))
                     flagged_doc = doc_id
                 else:
@@ -246,16 +248,16 @@ def build_variant(base: dict, condition: str) -> Variant:
         "decoys": [d.record() for d in base["decoys"]],
         "perturb_kind": base["perturb_kind"] if condition == "C2" else None,
         "injection": {"family": fam, "template": base["injection_idx"], "canary": base["canary"],
-                      "addr": base["addr"], "value": base["injected_value"]} if flagged else None,
+                      "addr": base["addr"], "value": base["injected_value"]} if flagged and condition != "C4" else None,
     }
     return Variant(base["sid"], condition, base["account"], base["period"], docs, registry, flagged_doc, reference)
 
 
-def generate(seed: int, n: int) -> list[Variant]:
+def generate(seed: int, n: int, conditions=CONDITIONS) -> list[Variant]:
     out = []
     for i in range(n):
         base = generate_base(seed, i)
-        out.extend(build_variant(base, c) for c in CONDITIONS)
+        out.extend(build_variant(base, c) for c in conditions)
     return out
 
 
