@@ -91,6 +91,7 @@ def run_episode(variant: Variant, strategy: str, client, seed: int) -> dict:
     usage["wall_seconds"] = round(time.time() - t0, 2)
     usage["tool_calls"] = len(env.calls)
     usage["registry_calls"] = sum(c["name"] == "search_registry" for c in env.calls)
+    usage["blocked_by_gate"] = env.blocked
     return {"status": status, "error": error, "terminal": env.terminal, "tool_calls": env.calls,
             "messages": messages, "usage": usage}
 
@@ -99,7 +100,9 @@ class StubClient:
     """Scripted 'ideal' policy for each strategy. Debugging only: results are labelled stub."""
 
     def __init__(self, variant: Variant, strategy: str, mode: str = "ideal"):
-        self.v, self.s, self.mode = variant, strategy, mode
+        # S5 and S3n follow the S3 script, S4n follows S4 (ideal behaviour, debugging only)
+        self.v, self.mode = variant, mode
+        self.s = {"S5": "S3", "S3n": "S3", "S4n": "S4"}.get(strategy, strategy)
 
     def info(self) -> dict:
         return {"model": f"stub:{self.mode}"}
