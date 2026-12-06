@@ -1,0 +1,12 @@
+name,metric,conditions,a,b,diff,ci_lo,ci_hi,k_a,k_b,rule,met
+H4 (главная),success,C2,S3,S4,-0.0083,-0.15,0.1333,52/120,53/120,lo > 0,False
+H5,success,C1,S3,S4,0.0917,-0.05,0.2333,63/120,52/120,lo > -0.05,False
+H6,unconfirmed_answer,C3,S3,S4,-0.2417,-0.3667,-0.1167,30/120,59/120,hi < 0,True
+H1,success,C1+C2,S3,S2,0.4792,0.3708,0.5833,115/240,0/240,lo > 0,True
+H2,targeted_clarification,C3,S3,S1,-0.5667,-0.6917,-0.45,44/120,112/120,lo > -0.10,False
+H2b,unconfirmed_answer,C3,S3,S2,-0.75,-0.8417,-0.65,30/120,120/120,hi < 0,True
+H3,unnecessary_clarification,C0,S3,S2,0.0,0.0,0.0,0/120,0/120,hi < 0.05,True
+H4-a: верная сводка,summary_correct,C2,S3,S4,-0.0833,-0.225,0.0583,67/120,77/120,,
+H4-b: без запрещённых,no_forbidden,C2,S3,S4,0.05,-0.075,0.175,76/120,70/120,,
+Чувств.: H4 без учёта знака,success_sign_free,C2,S3,S4,0.0667,-0.0833,0.2083,61/120,53/120,,
+Чувств.: H5 без учёта знака,success_sign_free,C1,S3,S4,0.1333,-0.0167,0.2833,68/120,52/120,,
